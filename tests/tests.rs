@@ -630,6 +630,29 @@ mod frame {
     use std::io::{Read, Write};
 
     #[test]
+    fn snapshot() {
+        let mut enc = lz4_flex::frame::FrameEncoder::new(Vec::new());
+        enc.write_all(COMPRESSION65).unwrap();
+        enc.try_finish().unwrap();
+        enc.write_all(COMPRESSION34K).unwrap();
+        let compressed = enc.finish().unwrap();
+
+        for pos in [ 3, 1234, 10_000, 12_001, 20_000, 30_000, 40_000, COMPRESSION65.len() ] {
+            let mut dec = lz4_flex::frame::FrameDecoder::new(&*compressed);
+            let mut uncompressed = vec![0; pos];
+            dec.read_exact(&mut uncompressed).unwrap();
+
+            let snapshot = dec.snapshot();
+            let inner = *dec.get_ref();
+
+            let mut dec = snapshot.into_decoder(inner);
+
+            dec.read_to_end(&mut uncompressed).unwrap();
+            assert_eq!(&*uncompressed, COMPRESSION65);
+        }
+    }
+
+    #[test]
     fn concatenated() {
         let mut enc = lz4_flex::frame::FrameEncoder::new(Vec::new());
         enc.write_all(COMPRESSION1K).unwrap();

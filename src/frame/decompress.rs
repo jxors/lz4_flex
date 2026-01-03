@@ -71,7 +71,69 @@ pub struct FrameDecoder<R: io::Read> {
     dst_end: usize,
 }
 
+/// A snapshot of internal decoder state.
+/// Allows a decode to be resumed.
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+pub struct FrameDecoderSnapshot {
+    /// The FrameInfo of the frame currently being decoded.
+    /// It starts as `None` and is filled with the FrameInfo is read from the input.
+    /// It's reset to `None` once the frame EndMarker is read from the input.
+    current_frame_info: Option<FrameInfo>,
+    /// Xxhash32 used when content checksum is enabled.
+    content_hasher: XxHash32,
+    /// Total length of decompressed output for the current frame.
+    content_len: u64,
+    /// The compressed bytes buffer, taken from the underlying reader.
+    src: Vec<u8>,
+    /// The decompressed bytes buffer. Bytes are decompressed from src to dst
+    /// before being passed back to the caller.
+    dst: Vec<u8>,
+    /// Index into dst and length: starting point of bytes previously output
+    /// that are still part of the decompressor window.
+    ext_dict_offset: usize,
+    ext_dict_len: usize,
+    /// Index into dst: starting point of bytes not yet read by caller.
+    dst_start: usize,
+    /// Index into dst: ending point of bytes not yet read by caller.
+    dst_end: usize,
+}
+
+impl FrameDecoderSnapshot {
+    /// Creates a decoder from the internal decoder state.
+    /// Requires you to pass in a reader `r` that is reading from the same data at the same seek position.
+    /// Otherwise the reader may return garbage or errors.
+    pub fn into_decoder<R: io::Read>(self, r: R) -> FrameDecoder<R> {
+        FrameDecoder {
+            r,
+            current_frame_info: self.current_frame_info,
+            content_hasher: self.content_hasher,
+            content_len: self.content_len,
+            src: self.src,
+            dst: self.dst,
+            ext_dict_offset: self.ext_dict_offset,
+            ext_dict_len: self.ext_dict_len,
+            dst_start: self.dst_start,
+            dst_end: self.dst_end,
+        }
+    }
+}
+
 impl<R: io::Read> FrameDecoder<R> {
+    /// Snapshots the current decoder state.
+    pub fn snapshot(&self) -> FrameDecoderSnapshot {
+        FrameDecoderSnapshot {
+            current_frame_info: self.current_frame_info.clone(),
+            content_hasher: self.content_hasher.clone(),
+            content_len: self.content_len,
+            src: self.src.clone(),
+            dst: self.dst.clone(),
+            ext_dict_offset: self.ext_dict_offset,
+            ext_dict_len: self.ext_dict_len,
+            dst_start: self.dst_start,
+            dst_end: self.dst_end,
+        }
+    }
+
     /// Creates a new Decoder for the specified reader.
     pub fn new(rdr: R) -> FrameDecoder<R> {
         FrameDecoder {

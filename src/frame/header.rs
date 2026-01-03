@@ -33,7 +33,7 @@ pub(crate) const MIN_FRAME_INFO_SIZE: usize = 7;
 pub(crate) const MAX_FRAME_INFO_SIZE: usize = 19;
 pub(crate) const BLOCK_INFO_SIZE: usize = 4;
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
 /// Different predefines blocksizes to choose when compressing data.
 #[derive(Default)]
 pub enum BlockSize {
@@ -77,7 +77,7 @@ impl BlockSize {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
 /// The two `BlockMode` operations that can be set on (`FrameInfo`)[FrameInfo]
 #[derive(Default)]
 pub enum BlockMode {
@@ -125,7 +125,7 @@ pub enum BlockMode {
 // |:----------:| ------ |:----------------:|
 // |  4 bytes   |        |   0 - 4 bytes    |
 //
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 /// The metadata for de/compressing with lz4 frame format.
 pub struct FrameInfo {
     /// If set, includes the total uncompressed size of data in the frame.
